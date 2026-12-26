@@ -3,1055 +3,522 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TMC 12 Joueurs — Suivi en Direct</title>
-  <!-- Tailwind CSS CDN -->
+  <title>TMC 12 Joueurs — Tennis Live</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] },
-          colors: {
-            court: {
-              green: '#006847',
-              light: '#E6F2EE',
-              blue: '#0B5ED7',
-              clay: '#D95B26',
-              ball: '#D4E600'
-            }
-          }
-        }
-      }
-    };
-  </script>
   <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      background-color: #F4F6F8;
-    }
-    /* Hide scrollbars on horizontal filter strip */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body { -webkit-tap-highlight-color: transparent; }
   </style>
 </head>
-<body class="text-slate-900 min-h-screen flex flex-col">
-
-  <!-- =========================
-       HEADER FIXE EN HAUT
-       ========================= -->
-  <header class="sticky top-0 z-30 bg-court-green text-white shadow-md">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <!-- Balle de tennis SVG -->
-        <div class="w-9 h-9 rounded-full bg-court-ball flex items-center justify-center shrink-0 shadow-inner">
-          <svg class="w-5 h-5 text-court-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="9"></circle>
-            <path d="M5.5 5.5c3.5 3.5 3.5 9.5 0 13"></path>
-            <path d="M18.5 5.5c-3.5 3.5-3.5 9.5 0 13"></path>
-          </svg>
-        </div>
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-extrabold leading-tight truncate">TMC 12 Joueurs</h1>
-          <div class="flex items-center gap-2 text-xs text-emerald-100">
-            <span id="connection-badge" class="inline-flex items-center gap-1">
-              <span class="w-2 h-2 rounded-full bg-amber-300"></span>
-              Mode Démo
-            </span>
-            <span>• 4 terrains</span>
-          </div>
-        </div>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-emerald-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">TMC 12 Joueurs</h1>
+        <p class="text-xs text-emerald-200">4 poules de 3 • 4 terrains • 2 sets à 4 jeux + STB 10</p>
       </div>
-
-      <button
-        id="btn-admin-toggle"
-        onclick="handleAdminButton()"
-        class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center gap-1.5 border border-white/25"
-      >
-        <svg id="admin-lock-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-        <span id="admin-btn-text">Admin / Scores</span>
-      </button>
-    </div>
-
-    <!-- Bandeau Admin actif -->
-    <div id="admin-banner" class="hidden bg-amber-400 text-slate-900 px-4 py-2 text-xs font-semibold">
-      <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        <span>Mode Juge-Arbitre actif : touchez un match pour saisir le score.</span>
-        <div class="flex items-center gap-2">
-          <button
-            onclick="generateFinals()"
-            class="px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 active:scale-95 transition font-bold"
-          >
-            Générer les phases finales
-          </button>
-          <button
-            onclick="logoutAdmin()"
-            class="px-2.5 py-1.5 rounded-lg bg-white/70 hover:bg-white transition font-bold"
-          >
-            Quitter
-          </button>
-        </div>
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="text-xs px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 font-medium">
+          Connexion...
+        </span>
+        <button id="refreshBtn" class="text-xs bg-emerald-800 hover:bg-emerald-700 px-3 py-1.5 rounded-lg border border-emerald-600">
+          Actualiser
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- =========================
-       TOAST / MESSAGE BOX (Pas d'alert)
-       ========================= -->
-  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none space-y-2"></div>
+  <!-- Bandeau d'alerte / erreur -->
+  <div id="alertBox" class="hidden max-w-5xl mx-auto px-4 pt-3">
+    <div id="alertContent" class="rounded-xl p-3 text-sm border"></div>
+  </div>
 
-  <!-- =========================
-       CONTENU PRINCIPAL
-       ========================= -->
-  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 pt-4 pb-28">
-
-    <!-- ONGLET 1 : MATCHS -->
-    <section id="view-matches" class="space-y-4">
-      <!-- Filtres rapides -->
-      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="match-filters">
-        <button data-filter="all" onclick="setMatchFilter('all')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-court-green text-white shadow-sm">Tous (24)</button>
-        <button data-filter="pool" onclick="setMatchFilter('pool')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200">Poules</button>
-        <button data-filter="final" onclick="setMatchFilter('final')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200">Phase finale</button>
-        <button data-filter="playing" onclick="setMatchFilter('playing')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200">En cours</button>
-        <button data-filter="pending" onclick="setMatchFilter('pending')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200">À venir</button>
-        <button data-filter="finished" onclick="setMatchFilter('finished')" class="filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200">Terminés</button>
+  <!-- Contenu principal -->
+  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Onglet 1 : Matchs -->
+    <section id="tab-matches" class="space-y-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-800 text-white">Tous (24)</button>
+        <button data-filter="pool" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">Poules</button>
+        <button data-filter="final" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">Phases finales</button>
+        <button data-filter="pending" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">À jouer</button>
       </div>
-
-      <!-- Liste des matchs groupés par heure -->
-      <div id="matches-list" class="space-y-5"></div>
+      <div id="matchesList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
     </section>
 
-    <!-- ONGLET 2 : POULES -->
-    <section id="view-pools" class="hidden space-y-4">
-      <div class="bg-court-light border border-emerald-200 rounded-2xl p-3 text-xs text-court-green font-medium">
-        <strong>Règle de départage :</strong> 1. Victoires • 2. Confrontation directe (si égalité à 2) • 3. Différence de sets • 4. Différence de jeux (le super tie-break compte pour 1 set et 1 jeu).
-      </div>
-      <div id="pools-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    <!-- Onglet 2 : Poules & Classement -->
+    <section id="tab-pools" class="hidden space-y-4">
+      <div id="poolsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- ONGLET 3 : TABLEAUX & CLASSEMENT -->
-    <section id="view-brackets" class="hidden space-y-6">
-      <div id="brackets-container" class="space-y-5"></div>
+    <!-- Onglet 3 : Tableaux finaux -->
+    <section id="tab-finals" class="hidden space-y-4">
+      <div id="finalsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
 
-      <!-- Classement final 1 à 12 -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-          <h2 class="font-bold text-sm sm:text-base">Classement final du TMC (1 à 12)</h2>
-          <span id="final-rank-progress" class="text-xs bg-white/15 px-2 py-0.5 rounded-full">0 / 12 classés</span>
+    <!-- Onglet 4 : Admin / Scores -->
+    <section id="tab-admin" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border space-y-3">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-base">Déverrouillage Juge-Arbitre</h2>
+            <p class="text-xs text-slate-500">Le code PIN est vérifié côté serveur via la RPC <code>update_match_score</code>.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Code PIN"
+              class="w-32 px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+            <button id="unlockBtn" class="px-4 py-2 rounded-xl bg-emerald-800 text-white text-sm font-semibold hover:bg-emerald-700">
+              Valider PIN
+            </button>
+          </div>
         </div>
-        <div id="final-ranking-list" class="divide-y divide-slate-100"></div>
+        <p id="pinStatus" class="text-xs font-medium text-slate-600">État : Verrouillé (lecture seule)</p>
       </div>
-    </section>
 
+      <div id="adminMatchesList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
   </main>
 
-  <!-- =========================
-       NAVIGATION FIXE EN BAS (Mobile-First)
-       ========================= -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-    <div class="max-w-4xl mx-auto grid grid-cols-3">
-      <button onclick="switchTab('matches')" id="nav-matches" class="nav-btn py-3 flex flex-col items-center justify-center gap-1 text-court-green font-bold text-xs">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-          <path d="M16 2v4M8 2v4M3 10h18"></path>
-        </svg>
-        <span>Matchs</span>
-      </button>
-      <button onclick="switchTab('pools')" id="nav-pools" class="nav-btn py-3 flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-xs">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M3 3h18v18H3z"></path>
-          <path d="M3 9h18M3 15h18M9 3v18"></path>
-        </svg>
-        <span>Poules</span>
-      </button>
-      <button onclick="switchTab('brackets')" id="nav-brackets" class="nav-btn py-3 flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-xs">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-          <path d="M4 22h16"></path>
-          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
-          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
-          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
-        </svg>
-        <span>Tableaux</span>
-      </button>
+  <!-- Modale de saisie de score -->
+  <div id="scoreModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p id="modalMeta" class="text-xs font-semibold text-emerald-700 uppercase"></p>
+          <h3 id="modalTitle" class="text-base font-bold">Saisie du score</h3>
+        </div>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+
+      <form id="scoreForm" class="space-y-3">
+        <div class="grid grid-cols-12 gap-2 text-xs font-semibold text-slate-500 px-1">
+          <div class="col-span-6">Joueur</div>
+          <div class="col-span-2 text-center">Set 1</div>
+          <div class="col-span-2 text-center">Set 2</div>
+          <div class="col-span-2 text-center">STB</div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <div id="p1NameLabel" class="col-span-6 font-semibold text-sm truncate">Joueur 1</div>
+          <input id="p1_s1" type="number" min="0" max="7" class="col-span-2 border rounded-lg p-2 text-center font-mono" required />
+          <input id="p1_s2" type="number" min="0" max="7" class="col-span-2 border rounded-lg p-2 text-center font-mono" required />
+          <input id="p1_stb" type="number" min="0" max="30" placeholder="-" class="col-span-2 border rounded-lg p-2 text-center font-mono" />
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <div id="p2NameLabel" class="col-span-6 font-semibold text-sm truncate">Joueur 2</div>
+          <input id="p2_s1" type="number" min="0" max="7" class="col-span-2 border rounded-lg p-2 text-center font-mono" required />
+          <input id="p2_s2" type="number" min="0" max="7" class="col-span-2 border rounded-lg p-2 text-center font-mono" required />
+          <input id="p2_stb" type="number" min="0" max="30" placeholder="-" class="col-span-2 border rounded-lg p-2 text-center font-mono" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Vainqueur</label>
+            <select id="winnerSelect" class="w-full border rounded-xl p-2.5 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Statut</label>
+            <select id="statusSelect" class="w-full border rounded-xl p-2.5 text-sm bg-white">
+              <option value="finished">Terminé</option>
+              <option value="playing">En cours</option>
+              <option value="pending">À venir</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl border text-sm font-medium">Annuler</button>
+          <button type="submit" id="saveScoreBtn" class="px-4 py-2 rounded-xl bg-emerald-800 text-white text-sm font-semibold hover:bg-emerald-700">
+            Enregistrer (RPC)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Navigation basse mobile -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg">
+    <div class="max-w-5xl mx-auto grid grid-cols-4 text-xs font-semibold">
+      <button data-tab="matches" class="nav-btn py-3 text-emerald-800 border-t-2 border-emerald-800">Matchs</button>
+      <button data-tab="pools" class="nav-btn py-3 text-slate-500">Poules</button>
+      <button data-tab="finals" class="nav-btn py-3 text-slate-500">Finales</button>
+      <button data-tab="admin" class="nav-btn py-3 text-slate-500">Admin</button>
     </div>
   </nav>
 
-  <!-- =========================
-       MODALE CODE PIN ADMIN
-       ========================= -->
-  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xs p-5 space-y-4">
-      <div class="text-center">
-        <h3 class="text-lg font-extrabold text-slate-900">Accès Juge-Arbitre</h3>
-        <p class="text-xs text-slate-500 mt-1">Entrez le code PIN pour saisir les scores.<br><span id="pin-demo-hint" class="text-amber-600 font-semibold">(En mode démo : 1234)</span></p>
-      </div>
-      <input
-        id="pin-input"
-        type="password"
-        inputmode="numeric"
-        maxlength="8"
-        placeholder="••••"
-        class="w-full text-center text-2xl tracking-[0.5em] font-bold py-3 rounded-xl border-2 border-slate-200 focus:border-court-green focus:outline-none"
-      />
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="closePinModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">Annuler</button>
-        <button onclick="submitPin()" class="py-2.5 rounded-xl bg-court-green text-white font-bold text-sm hover:opacity-95">Déverrouiller</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================
-       MODALE SAISIE DE SCORE
-       ========================= -->
-  <div id="score-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <span id="modal-match-meta" class="text-xs font-bold uppercase tracking-wider text-court-green"></span>
-          <h3 class="text-lg font-extrabold text-slate-900 leading-tight mt-0.5">Saisie du score</h3>
-        </div>
-        <button onclick="closeScoreModal()" class="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <!-- Statut du match -->
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1.5">Statut du match</label>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-status="pending" onclick="setModalStatus('pending')" class="status-opt py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700">À venir</button>
-          <button type="button" data-status="playing" onclick="setModalStatus('playing')" class="status-opt py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700">En cours</button>
-          <button type="button" data-status="finished" onclick="setModalStatus('finished')" class="status-opt py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700">Terminé</button>
-        </div>
-      </div>
-
-      <!-- Tableau de saisie des sets -->
-      <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-3">
-        <div class="grid grid-cols-[1fr_56px_56px_64px] gap-2 items-center text-[11px] font-bold text-slate-500 uppercase text-center">
-          <div class="text-left pl-1">Joueur</div>
-          <div>Set 1</div>
-          <div>Set 2</div>
-          <div>STB (10)</div>
-        </div>
-
-        <!-- Ligne Joueur 1 -->
-        <div class="grid grid-cols-[1fr_56px_56px_64px] gap-2 items-center">
-          <div id="modal-p1-name" class="text-sm font-bold text-slate-900 truncate pl-1">Joueur 1</div>
-          <input id="inp-p1-s1" type="number" min="0" max="7" inputmode="numeric" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-green focus:outline-none" oninput="autoDetectStbAndWinner()" />
-          <input id="inp-p1-s2" type="number" min="0" max="7" inputmode="numeric" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-green focus:outline-none" oninput="autoDetectStbAndWinner()" />
-          <input id="inp-p1-stb" type="number" min="0" max="30" inputmode="numeric" placeholder="-" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-blue focus:outline-none" oninput="autoDetectStbAndWinner()" />
-        </div>
-
-        <!-- Ligne Joueur 2 -->
-        <div class="grid grid-cols-[1fr_56px_56px_64px] gap-2 items-center">
-          <div id="modal-p2-name" class="text-sm font-bold text-slate-900 truncate pl-1">Joueur 2</div>
-          <input id="inp-p2-s1" type="number" min="0" max="7" inputmode="numeric" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-green focus:outline-none" oninput="autoDetectStbAndWinner()" />
-          <input id="inp-p2-s2" type="number" min="0" max="7" inputmode="numeric" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-green focus:outline-none" oninput="autoDetectStbAndWinner()" />
-          <input id="inp-p2-stb" type="number" min="0" max="30" inputmode="numeric" placeholder="-" class="w-full text-center py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-base focus:border-court-blue focus:outline-none" oninput="autoDetectStbAndWinner()" />
-        </div>
-
-        <p class="text-[11px] text-slate-500 text-center">Format : 2 sets à 4 jeux (TB à 3-3) + Super Tie-Break en 10 pts si 1 set partout.</p>
-      </div>
-
-      <!-- Sélection explicite du vainqueur -->
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1.5">Vainqueur (si match terminé)</label>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="btn-win-p1" onclick="selectWinner('p1')" class="py-2.5 px-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 truncate">Joueur 1</button>
-          <button type="button" id="btn-win-p2" onclick="selectWinner('p2')" class="py-2.5 px-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 truncate">Joueur 2</button>
-        </div>
-      </div>
-
-      <!-- Boutons d'action -->
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="closeScoreModal()" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">Annuler</button>
-        <button id="btn-save-score" onclick="saveMatchScore()" class="py-3 rounded-xl bg-court-green text-white font-bold text-sm hover:opacity-95 shadow-md">Enregistrer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================
-       LOGIQUE APPLICATION
-       ========================= -->
   <script>
-    // =========================================================================
-    // 1. CONFIGURATION SUPABASE (Remplacez ces deux valeurs par les vôtres)
-    // =========================================================================
-    const SUPABASE_URL = 'VOTRE_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'VOTRE_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = "https://ifjjasqfssseiupzslqd.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_7H1dokl5mdOatzpuNIq34Q_TrZ37a7o";
 
-    const isDemoMode =
-      !SUPABASE_URL ||
-      !SUPABASE_ANON_KEY ||
-      SUPABASE_URL.includes('VOTRE_') ||
-      SUPABASE_ANON_KEY.includes('VOTRE_');
+    const sbClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let supabaseClient = null;
-    if (!isDemoMode && window.supabase) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    }
-
-    // =========================================================================
-    // 2. ÉTAT GLOBAL DE L'APPLICATION
-    // =========================================================================
     let state = {
       players: [],
       matches: [],
-      currentTab: 'matches',
-      matchFilter: 'all',
-      isAdmin: false,
-      adminPin: '',
-      editingMatchId: null,
-      modalStatus: 'pending',
-      modalWinnerId: null
+      isDemo: false,
+      activeTab: "matches",
+      matchFilter: "all",
+      pin: "",
+      unlocked: false,
+      editingMatchId: null
     };
 
-    // =========================================================================
-    // 3. DONNÉES DE DÉMO (12 joueurs + 24 matchs pré-routés)
-    // =========================================================================
-    function buildDemoData() {
-      const players = [
-        { id: 'p-a1', name: 'Lucas Martin', ranking: '30/2', pool_name: 'A', pool_order: 1 },
-        { id: 'p-a2', name: 'Hugo Bernard', ranking: '30/3', pool_name: 'A', pool_order: 2 },
-        { id: 'p-a3', name: 'Théo Petit', ranking: '30/4', pool_name: 'A', pool_order: 3 },
-        { id: 'p-b1', name: 'Enzo Robert', ranking: '30/2', pool_name: 'B', pool_order: 1 },
-        { id: 'p-b2', name: 'Léo Richard', ranking: '30/3', pool_name: 'B', pool_order: 2 },
-        { id: 'p-b3', name: 'Louis Durand', ranking: '30/4', pool_name: 'B', pool_order: 3 },
-        { id: 'p-c1', name: 'Mathis Leroy', ranking: '30/2', pool_name: 'C', pool_order: 1 },
-        { id: 'p-c2', name: 'Gabriel Moreau', ranking: '30/3', pool_name: 'C', pool_order: 2 },
-        { id: 'p-c3', name: 'Raphaël Simon', ranking: '30/4', pool_name: 'C', pool_order: 3 },
-        { id: 'p-d1', name: 'Arthur Laurent', ranking: '30/2', pool_name: 'D', pool_order: 1 },
-        { id: 'p-d2', name: 'Tom Lefebvre', ranking: '30/3', pool_name: 'D', pool_order: 2 },
-        { id: 'p-d3', name: 'Nolan Michel', ranking: '30/4', pool_name: 'D', pool_order: 3 }
-      ];
+    const DEMO_PLAYERS = [
+      { id: "a1", name: "Joueur A1", ranking: "30/2", pool_name: "A", pool_order: 1 },
+      { id: "a2", name: "Joueur A2", ranking: "30/3", pool_name: "A", pool_order: 2 },
+      { id: "a3", name: "Joueur A3", ranking: "30/4", pool_name: "A", pool_order: 3 },
+      { id: "b1", name: "Joueur B1", ranking: "30/2", pool_name: "B", pool_order: 1 },
+      { id: "b2", name: "Joueur B2", ranking: "30/3", pool_name: "B", pool_order: 2 },
+      { id: "b3", name: "Joueur B3", ranking: "30/4", pool_name: "B", pool_order: 3 },
+      { id: "c1", name: "Joueur C1", ranking: "30/2", pool_name: "C", pool_order: 1 },
+      { id: "c2", name: "Joueur C2", ranking: "30/3", pool_name: "C", pool_order: 2 },
+      { id: "c3", name: "Joueur C3", ranking: "30/4", pool_name: "C", pool_order: 3 },
+      { id: "d1", name: "Joueur D1", ranking: "30/2", pool_name: "D", pool_order: 1 },
+      { id: "d2", name: "Joueur D2", ranking: "30/3", pool_name: "D", pool_order: 2 },
+      { id: "d3", name: "Joueur D3", ranking: "30/4", pool_name: "D", pool_order: 3 }
+    ];
 
-      const matches = [
-        // Rotation 1 (09:00) : 1 vs 2
-        { id: 'm-pa1', code: 'PA_1', phase: 'pool', round_label: 'Poule A', court: 'Court 1', scheduled_time: '09:00', player1_id: 'p-a1', player2_id: 'p-a2', p1_set1: 4, p2_set1: 2, p1_set2: 4, p2_set2: 1, p1_stb: null, p2_stb: null, winner_id: 'p-a1', status: 'finished' },
-        { id: 'm-pb1', code: 'PB_1', phase: 'pool', round_label: 'Poule B', court: 'Court 2', scheduled_time: '09:00', player1_id: 'p-b1', player2_id: 'p-b2', p1_set1: 4, p2_set1: 3, p1_set2: 2, p2_set2: 4, p1_stb: 10, p2_stb: 8, winner_id: 'p-b1', status: 'finished' },
-        { id: 'm-pc1', code: 'PC_1', phase: 'pool', round_label: 'Poule C', court: 'Court 3', scheduled_time: '09:00', player1_id: 'p-c1', player2_id: 'p-c2', p1_set1: 1, p2_set1: 4, p1_set2: 3, p2_set2: 4, p1_stb: null, p2_stb: null, winner_id: 'p-c2', status: 'finished' },
-        { id: 'm-pd1', code: 'PD_1', phase: 'pool', round_label: 'Poule D', court: 'Court 4', scheduled_time: '09:00', player1_id: 'p-d1', player2_id: 'p-d2', p1_set1: 4, p2_set1: 1, p1_set2: 4, p2_set2: 2, p1_stb: null, p2_stb: null, winner_id: 'p-d1', status: 'finished' },
-
-        // Rotation 2 (10:15) : 2 vs 3
-        { id: 'm-pa2', code: 'PA_2', phase: 'pool', round_label: 'Poule A', court: 'Court 1', scheduled_time: '10:15', player1_id: 'p-a2', player2_id: 'p-a3', p1_set1: 4, p2_set1: 2, p1_set2: 3, p2_set2: 4, p1_stb: 10, p2_stb: 6, winner_id: 'p-a2', status: 'finished' },
-        { id: 'm-pb2', code: 'PB_2', phase: 'pool', round_label: 'Poule B', court: 'Court 2', scheduled_time: '10:15', player1_id: 'p-b2', player2_id: 'p-b3', p1_set1: 4, p2_set1: 2, p1_set2: 2, p2_set2: 1, p1_stb: null, p2_stb: null, winner_id: null, status: 'playing' },
-        { id: 'm-pc2', code: 'PC_2', phase: 'pool', round_label: 'Poule C', court: 'Court 3', scheduled_time: '10:15', player1_id: 'p-c2', player2_id: 'p-c3', p1_set1: 4, p2_set1: 1, p1_set2: 1, p2_set2: 0, p1_stb: null, p2_stb: null, winner_id: null, status: 'playing' },
-        { id: 'm-pd2', code: 'PD_2', phase: 'pool', round_label: 'Poule D', court: 'Court 4', scheduled_time: '10:15', player1_id: 'p-d2', player2_id: 'p-d3', p1_set1: 3, p2_set1: 4, p1_set2: 4, p2_set2: 2, p1_stb: null, p2_stb: null, winner_id: null, status: 'playing' },
-
-        // Rotation 3 (11:30) : 1 vs 3
-        { id: 'm-pa3', code: 'PA_3', phase: 'pool', round_label: 'Poule A', court: 'Court 1', scheduled_time: '11:30', player1_id: 'p-a1', player2_id: 'p-a3', p1_set1: null, p2_set1: null, p1_set2: null, p2_set2: null, p1_stb: null, p2_stb: null, winner_id: null, status: 'pending' },
-        { id: 'm-pb3', code: 'PB_3', phase: 'pool', round_label: 'Poule B', court: 'Court 2', scheduled_time: '11:30', player1_id: 'p-b1', player2_id: 'p-b3', p1_set1: null, p2_set1: null, p1_set2: null, p2_set2: null, p1_stb: null, p2_stb: null, winner_id: null, status: 'pending' },
-        { id: 'm-pc3', code: 'PC_3', phase: 'pool', round_label: 'Poule C', court: 'Court 3', scheduled_time: '11:30', player1_id: 'p-c1', player2_id: 'p-c3', p1_set1: null, p2_set1: null, p1_set2: null, p2_set2: null, p1_stb: null, p2_stb: null, winner_id: null, status: 'pending' },
-        { id: 'm-pd3', code: 'PD_3', phase: 'pool', round_label: 'Poule D', court: 'Court 4', scheduled_time: '11:30', player1_id: 'p-d1', player2_id: 'p-d3', p1_set1: null, p2_set1: null, p1_set2: null, p2_set2: null, p1_stb: null, p2_stb: null, winner_id: null, status: 'pending' },
-
-        // Rotation 4 (14:00) : Demi-finales 1-4 et 5-8
-        { id: 'm-sf11', code: 'SF_1_1', phase: 'final', round_label: 'Demi-finale 1-4', court: 'Court 1', scheduled_time: '14:00', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_1', next_winner_slot: 1, next_loser_match_code: 'FIN_3', next_loser_slot: 1, status: 'pending' },
-        { id: 'm-sf12', code: 'SF_1_2', phase: 'final', round_label: 'Demi-finale 1-4', court: 'Court 2', scheduled_time: '14:00', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_1', next_winner_slot: 2, next_loser_match_code: 'FIN_3', next_loser_slot: 2, status: 'pending' },
-        { id: 'm-sf51', code: 'SF_5_1', phase: 'final', round_label: 'Demi-finale 5-8', court: 'Court 3', scheduled_time: '14:00', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_5', next_winner_slot: 1, next_loser_match_code: 'FIN_7', next_loser_slot: 1, status: 'pending' },
-        { id: 'm-sf52', code: 'SF_5_2', phase: 'final', round_label: 'Demi-finale 5-8', court: 'Court 4', scheduled_time: '14:00', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_5', next_winner_slot: 2, next_loser_match_code: 'FIN_7', next_loser_slot: 2, status: 'pending' },
-
-        // Rotation 5 (15:15) : Demi-finales 9-12 + Finales 5-8
-        { id: 'm-sf91', code: 'SF_9_1', phase: 'final', round_label: 'Demi-finale 9-12', court: 'Court 3', scheduled_time: '15:15', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_9', next_winner_slot: 1, next_loser_match_code: 'FIN_11', next_loser_slot: 1, status: 'pending' },
-        { id: 'm-sf92', code: 'SF_9_2', phase: 'final', round_label: 'Demi-finale 9-12', court: 'Court 4', scheduled_time: '15:15', player1_id: null, player2_id: null, next_winner_match_code: 'FIN_9', next_winner_slot: 2, next_loser_match_code: 'FIN_11', next_loser_slot: 2, status: 'pending' },
-        { id: 'm-fin5', code: 'FIN_5', phase: 'final', round_label: 'Finale 5-6', court: 'Court 1', scheduled_time: '15:15', player1_id: null, player2_id: null, final_rank_winner: 5, final_rank_loser: 6, status: 'pending' },
-        { id: 'm-fin7', code: 'FIN_7', phase: 'final', round_label: 'Match 7-8', court: 'Court 2', scheduled_time: '15:15', player1_id: null, player2_id: null, final_rank_winner: 7, final_rank_loser: 8, status: 'pending' },
-
-        // Rotation 6 (16:30) : Finales 1-4 et 9-12
-        { id: 'm-fin1', code: 'FIN_1', phase: 'final', round_label: 'Finale 1-2', court: 'Court 1', scheduled_time: '16:30', player1_id: null, player2_id: null, final_rank_winner: 1, final_rank_loser: 2, status: 'pending' },
-        { id: 'm-fin3', code: 'FIN_3', phase: 'final', round_label: 'Match 3-4', court: 'Court 2', scheduled_time: '16:30', player1_id: null, player2_id: null, final_rank_winner: 3, final_rank_loser: 4, status: 'pending' },
-        { id: 'm-fin9', code: 'FIN_9', phase: 'final', round_label: 'Match 9-10', court: 'Court 3', scheduled_time: '16:30', player1_id: null, player2_id: null, final_rank_winner: 9, final_rank_loser: 10, status: 'pending' },
-        { id: 'm-fin11', code: 'FIN_11', phase: 'final', round_label: 'Match 11-12', court: 'Court 4', scheduled_time: '16:30', player1_id: null, player2_id: null, final_rank_winner: 11, final_rank_loser: 12, status: 'pending' }
-      ];
-
-      return { players, matches };
+    function showAlert(message, type = "warn") {
+      const box = document.getElementById("alertBox");
+      const content = document.getElementById("alertContent");
+      box.classList.remove("hidden");
+      const styles = {
+        warn: "bg-amber-50 text-amber-900 border-amber-300",
+        error: "bg-rose-50 text-rose-900 border-rose-300",
+        ok: "bg-emerald-50 text-emerald-900 border-emerald-300"
+      };
+      content.className = `rounded-xl p-3 text-sm border ${styles[type] || styles.warn}`;
+      content.textContent = message;
     }
 
-    // =========================================================================
-    // 4. INITIALISATION ET TEMPS RÉEL
-    // =========================================================================
-    async function initApp() {
-      const badge = document.getElementById('connection-badge');
-      const demoHint = document.getElementById('pin-demo-hint');
-
-      if (isDemoMode) {
-        const demo = buildDemoData();
-        state.players = demo.players;
-        state.matches = demo.matches;
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> Mode Démo`;
-        demoHint.classList.remove('hidden');
-        renderAll();
-        return;
-      }
-
-      demoHint.classList.add('hidden');
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span> En direct`;
-      await fetchSupabaseData();
-      subscribeRealtime();
+    function setBadge(text, mode) {
+      const badge = document.getElementById("statusBadge");
+      badge.textContent = text;
+      badge.className = mode === "live"
+        ? "text-xs px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 font-medium"
+        : "text-xs px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 font-medium";
     }
 
-    async function fetchSupabaseData() {
+    async function loadData() {
       try {
+        if (!sbClient) throw new Error("SDK Supabase non chargé");
         const [pRes, mRes] = await Promise.all([
-          supabaseClient.from('players').select('*').order('pool_name').order('pool_order'),
-          supabaseClient.from('matches').select('*').order('scheduled_time').order('court')
+          sbClient.from("players").select("*").order("pool_name").order("pool_order"),
+          sbClient.from("matches").select("*").order("scheduled_time").order("code")
         ]);
         if (pRes.error) throw pRes.error;
         if (mRes.error) throw mRes.error;
-        state.players = pRes.data || [];
-        state.matches = mRes.data || [];
-        renderAll();
+
+        if (!pRes.data?.length || !mRes.data?.length) {
+          state.isDemo = true;
+          state.players = DEMO_PLAYERS;
+          state.matches = [];
+          setBadge("Base vide (Démo)", "demo");
+          showAlert("Connexion Supabase OK, mais les tables players/matches sont vides. Exécute le script d'initialisation SQL.", "warn");
+        } else {
+          state.isDemo = false;
+          state.players = pRes.data;
+          state.matches = mRes.data;
+          setBadge("Supabase Live", "live");
+          document.getElementById("alertBox").classList.add("hidden");
+        }
       } catch (err) {
-        showToast('Erreur de chargement Supabase : ' + err.message, 'error');
+        state.isDemo = true;
+        state.players = DEMO_PLAYERS;
+        state.matches = [];
+        setBadge("Mode Démo", "demo");
+        showAlert(`Connexion Supabase impossible (${err.message || err}). Vérifie la console (F12) et la compatibilité de la clé publique.`, "error");
       }
+      renderAll();
     }
 
     function subscribeRealtime() {
-      if (!supabaseClient) return;
-      supabaseClient
-        .channel('public:matches')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
-          fetchSupabaseData();
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, () => {
-          fetchSupabaseData();
-        })
+      if (!sbClient) return;
+      sbClient
+        .channel("tmc-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, () => loadData())
+        .on("postgres_changes", { event: "*", schema: "public", table: "players" }, () => loadData())
         .subscribe();
     }
 
-    // =========================================================================
-    // 5. UTILITAIRES
-    // =========================================================================
-    function getPlayer(id) {
-      return state.players.find(p => p.id === id) || null;
+    const playerById = (id) => state.players.find((p) => p.id === id);
+
+    function formatScore(m) {
+      if (m.p1_set1 == null || m.p2_set1 == null) return "—";
+      let out = `${m.p1_set1}-${m.p2_set1}`;
+      if (m.p1_set2 != null && m.p2_set2 != null) out += `, ${m.p1_set2}-${m.p2_set2}`;
+      if (m.p1_stb != null && m.p2_stb != null) out += ` (${m.p1_stb}-${m.p2_stb})`;
+      return out;
     }
 
-    function getPlayerName(id, fallback = 'À déterminer') {
-      const p = getPlayer(id);
-      return p ? p.name : fallback;
+    function statusBadgeHtml(status) {
+      if (status === "finished") return `<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">Terminé</span>`;
+      if (status === "playing") return `<span class="text-xs px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold">En cours</span>`;
+      return `<span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">À venir</span>`;
     }
 
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const colors = {
-        info: 'bg-slate-900 text-white',
-        success: 'bg-court-green text-white',
-        error: 'bg-red-600 text-white',
-        warning: 'bg-amber-500 text-slate-900'
-      };
-      const el = document.createElement('div');
-      el.className = `px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold text-center transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-8px)';
-        setTimeout(() => el.remove(), 300);
-      }, 3000);
-    }
-
-    function getStatusBadge(status) {
-      if (status === 'playing') {
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-court-blue"><span class="w-1.5 h-1.5 rounded-full bg-court-blue animate-pulse"></span>En cours</span>`;
-      }
-      if (status === 'finished') {
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-court-green">Terminé</span>`;
-      }
-      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">À venir</span>`;
-    }
-
-    // =========================================================================
-    // 6. CALCUL DES POULES (Victoires > Face-à-face à 2 > Sets +/- > Jeux +/-)
-    // =========================================================================
-    function computePoolStandings(poolName) {
-      const poolPlayers = state.players.filter(p => p.pool_name === poolName);
-      const poolMatches = state.matches.filter(m => m.phase === 'pool' && m.round_label === `Poule ${poolName}` && m.status === 'finished');
-
-      const stats = {};
-      poolPlayers.forEach(p => {
-        stats[p.id] = {
-          player: p,
-          played: 0,
-          wins: 0,
-          losses: 0,
-          setsWon: 0,
-          setsLost: 0,
-          gamesWon: 0,
-          gamesLost: 0
-        };
-      });
-
-      poolMatches.forEach(m => {
-        if (!stats[m.player1_id] || !stats[m.player2_id]) return;
-        const s1 = stats[m.player1_id];
-        const s2 = stats[m.player2_id];
-        s1.played++;
-        s2.played++;
-
-        if (m.winner_id === m.player1_id) { s1.wins++; s2.losses++; }
-        else if (m.winner_id === m.player2_id) { s2.wins++; s1.losses++; }
-
-        // Set 1
-        if (m.p1_set1 != null && m.p2_set1 != null) {
-          s1.gamesWon += Number(m.p1_set1); s1.gamesLost += Number(m.p2_set1);
-          s2.gamesWon += Number(m.p2_set1); s2.gamesLost += Number(m.p1_set1);
-          if (m.p1_set1 > m.p2_set1) { s1.setsWon++; s2.setsLost++; }
-          else if (m.p2_set1 > m.p1_set1) { s2.setsWon++; s1.setsLost++; }
-        }
-        // Set 2
-        if (m.p1_set2 != null && m.p2_set2 != null) {
-          s1.gamesWon += Number(m.p1_set2); s1.gamesLost += Number(m.p2_set2);
-          s2.gamesWon += Number(m.p2_set2); s2.gamesLost += Number(m.p1_set2);
-          if (m.p1_set2 > m.p2_set2) { s1.setsWon++; s2.setsLost++; }
-          else if (m.p2_set2 > m.p1_set2) { s2.setsWon++; s1.setsLost++; }
-        }
-        // Super tie-break = 1 set et 1 jeu
-        if (m.p1_stb != null && m.p2_stb != null) {
-          if (m.p1_stb > m.p2_stb) {
-            s1.setsWon++; s2.setsLost++;
-            s1.gamesWon++; s2.gamesLost++;
-          } else if (m.p2_stb > m.p1_stb) {
-            s2.setsWon++; s1.setsLost++;
-            s2.gamesWon++; s1.gamesLost++;
-          }
-        }
-      });
-
-      const list = Object.values(stats);
-      // Comptage du nombre de joueurs à égalité sur chaque nombre de victoires
-      const winsCount = {};
-      list.forEach(item => { winsCount[item.wins] = (winsCount[item.wins] || 0) + 1; });
-
-      list.sort((a, b) => {
-        // 1. Victoires
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        // 2. Confrontation directe si égalité exactement à 2
-        if (winsCount[a.wins] === 2) {
-          const h2h = poolMatches.find(
-            m => (m.player1_id === a.player.id && m.player2_id === b.player.id) ||
-                 (m.player1_id === b.player.id && m.player2_id === a.player.id)
-          );
-          if (h2h && h2h.winner_id) {
-            return h2h.winner_id === a.player.id ? -1 : 1;
-          }
-        }
-        // 3. Différence de sets
-        const setDiffA = a.setsWon - a.setsLost;
-        const setDiffB = b.setsWon - b.setsLost;
-        if (setDiffB !== setDiffA) return setDiffB - setDiffA;
-        // 4. Différence de jeux
-        const gameDiffA = a.gamesWon - a.gamesLost;
-        const gameDiffB = b.gamesWon - b.gamesLost;
-        if (gameDiffB !== gameDiffA) return gameDiffB - gameDiffA;
-        // Repli ordre initial
-        return (a.player.pool_order || 99) - (b.player.pool_order || 99);
-      });
-
-      return list;
-    }
-
-    // =========================================================================
-    // 7. RENDU DE L'INTERFACE
-    // =========================================================================
-    function renderAll() {
-      renderMatches();
-      renderPools();
-      renderBracketsAndRanking();
-    }
-
-    function switchTab(tab) {
-      state.currentTab = tab;
-      ['matches', 'pools', 'brackets'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-        const nav = document.getElementById(`nav-${t}`);
-        if (t === tab) {
-          nav.classList.add('text-court-green', 'font-bold');
-          nav.classList.remove('text-slate-500', 'font-medium');
-        } else {
-          nav.classList.remove('text-court-green', 'font-bold');
-          nav.classList.add('text-slate-500', 'font-medium');
-        }
-      });
-    }
-
-    function setMatchFilter(filter) {
-      state.matchFilter = filter;
-      document.querySelectorAll('.filter-chip').forEach(btn => {
-        const active = btn.dataset.filter === filter;
-        btn.className = active
-          ? 'filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-court-green text-white shadow-sm'
-          : 'filter-chip px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-white text-slate-700 border border-slate-200';
-      });
-      renderMatches();
-    }
-
-    function renderMatchCard(m) {
-      const p1 = getPlayer(m.player1_id);
-      const p2 = getPlayer(m.player2_id);
-      const p1Win = m.status === 'finished' && m.winner_id && m.winner_id === m.player1_id;
-      const p2Win = m.status === 'finished' && m.winner_id && m.winner_id === m.player2_id;
-      const hasStb = m.p1_stb != null || m.p2_stb != null;
-
-      const scoreCell = (val, isWin) =>
-        `<span class="w-7 text-center font-mono text-sm ${isWin ? 'font-extrabold text-court-green' : 'font-semibold text-slate-700'}">${val != null ? val : '-'}</span>`;
-
-      const adminRing = state.isAdmin
-        ? 'cursor-pointer ring-2 ring-transparent hover:ring-amber-400 active:scale-[0.99]'
-        : 'cursor-default';
+    function matchCardHtml(m, showEditButton = false) {
+      const p1 = playerById(m.player1_id);
+      const p2 = playerById(m.player2_id);
+      const p1Name = p1 ? `${p1.name} (${p1.ranking || ""})` : "À déterminer";
+      const p2Name = p2 ? `${p2.name} (${p2.ranking || ""})` : "À déterminer";
+      const w1 = m.winner_id && m.winner_id === m.player1_id ? "font-bold text-emerald-800" : "";
+      const w2 = m.winner_id && m.winner_id === m.player2_id ? "font-bold text-emerald-800" : "";
 
       return `
-        <div
-          onclick="${state.isAdmin ? `openScoreModal('${m.id}')` : ''}"
-          class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 transition ${adminRing}"
-        >
-          <div class="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-100">
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white">${m.court || 'Court'}</span>
-              <span class="text-slate-600">${m.round_label}</span>
-            </div>
-            ${getStatusBadge(m.status)}
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span class="font-semibold text-slate-800">${m.code} • ${m.round_label}</span>
+            <span>${m.scheduled_time || ""} • ${m.court || ""}</span>
           </div>
-
-          <div class="space-y-1.5">
-            <!-- Joueur 1 -->
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-sm ${p1Win ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-700'} truncate">
-                  ${p1 ? p1.name : 'À déterminer'}
-                </span>
-                ${p1 && p1.ranking ? `<span class="text-[11px] text-slate-400 font-medium shrink-0">${p1.ranking}</span>` : ''}
-                ${p1Win ? `<span class="w-2 h-2 rounded-full bg-court-green shrink-0" title="Vainqueur"></span>` : ''}
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${scoreCell(m.p1_set1, m.p1_set1 > m.p2_set1)}
-                ${scoreCell(m.p1_set2, m.p1_set2 > m.p2_set2)}
-                ${hasStb ? `<span class="w-8 text-center font-mono text-xs font-bold rounded bg-blue-50 text-court-blue py-0.5">${m.p1_stb != null ? m.p1_stb : '-'}</span>` : ''}
-              </div>
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="truncate ${w1}">${p1Name}</div>
+              <div class="truncate ${w2}">${p2Name}</div>
             </div>
-
-            <!-- Joueur 2 -->
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-sm ${p2Win ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-700'} truncate">
-                  ${p2 ? p2.name : 'À déterminer'}
-                </span>
-                ${p2 && p2.ranking ? `<span class="text-[11px] text-slate-400 font-medium shrink-0">${p2.ranking}</span>` : ''}
-                ${p2Win ? `<span class="w-2 h-2 rounded-full bg-court-green shrink-0" title="Vainqueur"></span>` : ''}
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${scoreCell(m.p2_set1, m.p2_set1 > m.p1_set1)}
-                ${scoreCell(m.p2_set2, m.p2_set2 > m.p1_set2)}
-                ${hasStb ? `<span class="w-8 text-center font-mono text-xs font-bold rounded bg-blue-50 text-court-blue py-0.5">${m.p2_stb != null ? m.p2_stb : '-'}</span>` : ''}
-              </div>
+            <div class="text-right font-mono text-sm font-semibold text-slate-800 shrink-0">
+              ${formatScore(m)}
             </div>
           </div>
-
-          ${state.isAdmin ? `<div class="mt-2 pt-2 border-t border-dashed border-slate-200 text-center text-[11px] font-bold text-amber-600">Touchez pour saisir / modifier le score</div>` : ''}
+          <div class="flex items-center justify-between pt-1">
+            ${statusBadgeHtml(m.status)}
+            ${showEditButton ? `
+              <button onclick="openScoreModal('${m.id}')" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-semibold hover:bg-emerald-700">
+                Saisir score
+              </button>` : ""}
+          </div>
         </div>
       `;
     }
 
-    function renderMatches() {
-      const container = document.getElementById('matches-list');
-      const filtered = state.matches.filter(m => {
-        if (state.matchFilter === 'all') return true;
-        if (state.matchFilter === 'pool' || state.matchFilter === 'final') return m.phase === state.matchFilter;
-        return m.status === state.matchFilter;
-      });
+    function computePoolStandings(poolName) {
+      const poolPlayers = state.players.filter((p) => p.pool_name === poolName);
+      const stats = new Map();
+      poolPlayers.forEach((p) => stats.set(p.id, { player: p, played: 0, wins: 0, setsWon: 0, setsLost: 0, gamesWon: 0, gamesLost: 0 }));
 
-      if (!filtered.length) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">Aucun match pour ce filtre.</div>`;
-        return;
-      }
+      const poolMatches = state.matches.filter((m) => m.phase === "pool" && m.round_label.endsWith(poolName) && m.status === "finished");
+      poolMatches.forEach((m) => {
+        const s1 = stats.get(m.player1_id);
+        const s2 = stats.get(m.player2_id);
+        if (!s1 || !s2) return;
+        s1.played++; s2.played++;
+        if (m.winner_id === m.player1_id) s1.wins++;
+        if (m.winner_id === m.player2_id) s2.wins++;
 
-      // Grouper par heure prévue
-      const groups = {};
-      filtered.forEach(m => {
-        const key = m.scheduled_time || 'Horaire à définir';
-        if (!groups[key]) groups[key] = [];
-        groups[key].push(m);
-      });
-
-      const times = Object.keys(groups).sort();
-      container.innerHTML = times.map(time => {
-        const matches = groups[time].sort((a, b) => (a.court || '').localeCompare(b.court || ''));
-        return `
-          <div>
-            <div class="flex items-center gap-2 mb-2 px-1">
-              <span class="text-sm font-extrabold text-slate-900 bg-court-ball/60 px-2.5 py-0.5 rounded-lg">${time}</span>
-              <span class="text-xs font-semibold text-slate-500">${matches.length} match${matches.length > 1 ? 's' : ''}</span>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${matches.map(renderMatchCard).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderPools() {
-      const grid = document.getElementById('pools-grid');
-      const pools = ['A', 'B', 'C', 'D'];
-      grid.innerHTML = pools.map(pool => {
-        const standings = computePoolStandings(pool);
-        return `
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-court-green text-white px-4 py-2.5 flex items-center justify-between">
-              <h3 class="font-extrabold text-sm">Poule ${pool}</h3>
-              <span class="text-[11px] bg-white/15 px-2 py-0.5 rounded-full">3 joueurs</span>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
-                  <tr>
-                    <th class="py-2.5 pl-3 pr-1">#</th>
-                    <th class="py-2.5 px-2">Joueur</th>
-                    <th class="py-2.5 px-1.5 text-center">J</th>
-                    <th class="py-2.5 px-1.5 text-center">V</th>
-                    <th class="py-2.5 px-1.5 text-center">Sets</th>
-                    <th class="py-2.5 pr-3 pl-1.5 text-center">Jeux</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${standings.map((row, idx) => {
-                    const setDiff = row.setsWon - row.setsLost;
-                    const gameDiff = row.gamesWon - row.gamesLost;
-                    const badgeClass = idx === 0
-                      ? 'bg-emerald-100 text-court-green'
-                      : idx === 1 ? 'bg-blue-100 text-court-blue' : 'bg-slate-100 text-slate-600';
-                    return `
-                      <tr>
-                        <td class="py-2.5 pl-3 pr-1">
-                          <span class="inline-flex w-5 h-5 items-center justify-center rounded-full text-[11px] font-extrabold ${badgeClass}">${idx + 1}</span>
-                        </td>
-                        <td class="py-2.5 px-2">
-                          <div class="font-bold text-slate-900">${row.player.name}</div>
-                          <div class="text-[11px] text-slate-400">${row.player.ranking || ''}</div>
-                        </td>
-                        <td class="py-2.5 px-1.5 text-center font-medium text-slate-600">${row.played}</td>
-                        <td class="py-2.5 px-1.5 text-center font-extrabold text-slate-900">${row.wins}</td>
-                        <td class="py-2.5 px-1.5 text-center font-mono ${setDiff > 0 ? 'text-court-green' : setDiff < 0 ? 'text-red-500' : 'text-slate-500'}">${setDiff > 0 ? '+' : ''}${setDiff}</td>
-                        <td class="py-2.5 pr-3 pl-1.5 text-center font-mono ${gameDiff > 0 ? 'text-court-green' : gameDiff < 0 ? 'text-red-500' : 'text-slate-500'}">${gameDiff > 0 ? '+' : ''}${gameDiff}</td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderBracketsAndRanking() {
-      const container = document.getElementById('brackets-container');
-      const tiers = [
-        { title: 'Tableau Places 1 – 4', sub: '1ers de poule', color: 'border-emerald-500', codes: ['SF_1_1', 'SF_1_2', 'FIN_1', 'FIN_3'] },
-        { title: 'Tableau Places 5 – 8', sub: '2es de poule', color: 'border-court-blue', codes: ['SF_5_1', 'SF_5_2', 'FIN_5', 'FIN_7'] },
-        { title: 'Tableau Places 9 – 12', sub: '3es de poule', color: 'border-amber-500', codes: ['SF_9_1', 'SF_9_2', 'FIN_9', 'FIN_11'] }
-      ];
-
-      container.innerHTML = tiers.map(tier => {
-        const tierMatches = tier.codes.map(c => state.matches.find(m => m.code === c)).filter(Boolean);
-        return `
-          <div class="space-y-2.5">
-            <div class="flex items-baseline justify-between px-1 border-l-4 ${tier.color} pl-3">
-              <h3 class="font-extrabold text-sm sm:text-base text-slate-900">${tier.title}</h3>
-              <span class="text-xs font-semibold text-slate-500">${tier.sub}</span>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${tierMatches.map(renderMatchCard).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      // Classement final 1 à 12
-      const ranking = new Array(12).fill(null);
-      let filled = 0;
-      state.matches
-        .filter(m => m.final_rank_winner && m.status === 'finished' && m.winner_id)
-        .forEach(m => {
-          const loserId = m.winner_id === m.player1_id ? m.player2_id : m.player1_id;
-          if (m.final_rank_winner >= 1 && m.final_rank_winner <= 12) {
-            ranking[m.final_rank_winner - 1] = getPlayer(m.winner_id);
-            filled++;
-          }
-          if (m.final_rank_loser >= 1 && m.final_rank_loser <= 12 && loserId) {
-            ranking[m.final_rank_loser - 1] = getPlayer(loserId);
-            filled++;
-          }
+        const sets = [
+          [m.p1_set1, m.p2_set1],
+          [m.p1_set2, m.p2_set2]
+        ];
+        sets.forEach(([g1, g2]) => {
+          if (g1 == null || g2 == null) return;
+          s1.gamesWon += g1; s1.gamesLost += g2;
+          s2.gamesWon += g2; s2.gamesLost += g1;
+          if (g1 > g2) s1.setsWon++, s2.setsLost++;
+          else if (g2 > g1) s2.setsWon++, s1.setsLost++;
         });
+        if (m.p1_stb != null && m.p2_stb != null) {
+          s1.gamesWon += m.p1_stb > m.p2_stb ? 1 : 0;
+          s2.gamesWon += m.p2_stb > m.p1_stb ? 1 : 0;
+          if (m.p1_stb > m.p2_stb) s1.setsWon++, s2.setsLost++;
+          else s2.setsWon++, s1.setsLost++;
+        }
+      });
 
-      document.getElementById('final-rank-progress').textContent = `${filled} / 12 classés`;
-      document.getElementById('final-ranking-list').innerHTML = ranking.map((player, idx) => {
-        const rank = idx + 1;
-        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+      return [...stats.values()].sort((a, b) =>
+        b.wins - a.wins ||
+        (b.setsWon - b.setsLost) - (a.setsWon - a.setsLost) ||
+        (b.gamesWon - b.gamesLost) - (a.gamesWon - a.gamesLost) ||
+        (a.player.pool_order || 99) - (b.player.pool_order || 99)
+      );
+    }
+
+    function renderAll() {
+      // Matchs
+      let filtered = state.matches;
+      if (state.matchFilter === "pool") filtered = filtered.filter((m) => m.phase === "pool");
+      if (state.matchFilter === "final") filtered = filtered.filter((m) => m.phase === "final");
+      if (state.matchFilter === "pending") filtered = filtered.filter((m) => m.status !== "finished");
+
+      document.getElementById("matchesList").innerHTML = filtered.length
+        ? filtered.map((m) => matchCardHtml(m, false)).join("")
+        : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border col-span-full">Aucun match à afficher.</div>`;
+
+      // Poules
+      document.getElementById("poolsGrid").innerHTML = ["A", "B", "C", "D"].map((pool) => {
+        const rows = computePoolStandings(pool);
         return `
-          <div class="px-4 py-2.5 flex items-center justify-between text-sm">
-            <div class="flex items-center gap-3">
-              <span class="w-7 h-7 rounded-full flex items-center justify-center font-extrabold text-xs ${rank <= 3 ? 'bg-court-ball text-slate-900' : 'bg-slate-100 text-slate-600'}">${rank}</span>
-              <span class="font-bold ${player ? 'text-slate-900' : 'text-slate-400 italic'}">${player ? `${medal} ${player.name}` : 'En attente du résultat'}</span>
-            </div>
-            ${player && player.ranking ? `<span class="text-xs font-semibold text-slate-500">${player.ranking}</span>` : ''}
+          <div class="bg-white rounded-2xl p-4 shadow-sm border space-y-2">
+            <h3 class="font-bold text-base text-emerald-900">Poule ${pool}</h3>
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-xs text-slate-400 border-b">
+                  <th class="text-left py-1">Joueur</th>
+                  <th class="text-center py-1">V</th>
+                  <th class="text-center py-1">Sets</th>
+                  <th class="text-center py-1">Jeux</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r, idx) => `
+                  <tr class="border-b last:border-0">
+                    <td class="py-1.5 font-medium">${idx + 1}. ${r.player.name}</td>
+                    <td class="text-center font-bold">${r.wins}</td>
+                    <td class="text-center font-mono text-xs">${r.setsWon - r.setsLost >= 0 ? "+" : ""}${r.setsWon - r.setsLost}</td>
+                    <td class="text-center font-mono text-xs">${r.gamesWon - r.gamesLost >= 0 ? "+" : ""}${r.gamesWon - r.gamesLost}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
           </div>
         `;
-      }).join('');
+      }).join("");
+
+      // Finales
+      const finals = state.matches.filter((m) => m.phase === "final");
+      const groups = [
+        { title: "Tableau 1–4", codes: ["SF_1_1", "SF_1_2", "FIN_3", "FIN_1"] },
+        { title: "Tableau 5–8", codes: ["SF_5_1", "SF_5_2", "FIN_7", "FIN_5"] },
+        { title: "Tableau 9–12", codes: ["SF_9_1", "SF_9_2", "FIN_11", "FIN_9"] }
+      ];
+      document.getElementById("finalsGrid").innerHTML = groups.map((g) => `
+        <div class="space-y-2.5">
+          <h3 class="font-bold text-sm uppercase text-slate-600 px-1">${g.title}</h3>
+          ${g.codes.map((code) => {
+            const m = finals.find((x) => x.code === code);
+            return m ? matchCardHtml(m, false) : "";
+          }).join("")}
+        </div>
+      `).join("");
+
+      // Admin
+      document.getElementById("adminMatchesList").innerHTML = state.matches.length
+        ? state.matches.map((m) => matchCardHtml(m, state.unlocked)).join("")
+        : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border col-span-full">Aucun match chargé depuis Supabase.</div>`;
     }
 
-    // =========================================================================
-    // 8. MODE ADMIN (PIN, SAISIE SCORE, GÉNÉRATION DES FINALES)
-    // =========================================================================
-    function handleAdminButton() {
-      if (state.isAdmin) {
-        logoutAdmin();
-        return;
-      }
-      document.getElementById('pin-input').value = '';
-      document.getElementById('pin-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('pin-input').focus(), 100);
-    }
-
-    function closePinModal() {
-      document.getElementById('pin-modal').classList.add('hidden');
-    }
-
-    function submitPin() {
-      const pin = document.getElementById('pin-input').value.trim();
-      if (!pin) {
-        showToast('Veuillez saisir un code PIN.', 'warning');
-        return;
-      }
-      if (isDemoMode && pin !== '1234') {
-        showToast('Code PIN invalide (en mode démo : 1234).', 'error');
-        return;
-      }
-      state.isAdmin = true;
-      state.adminPin = pin;
-      document.getElementById('admin-banner').classList.remove('hidden');
-      document.getElementById('admin-btn-text').textContent = 'Admin actif';
-      closePinModal();
-      renderAll();
-      showToast('Mode Juge-Arbitre activé.', 'success');
-    }
-
-    function logoutAdmin() {
-      state.isAdmin = false;
-      state.adminPin = '';
-      document.getElementById('admin-banner').classList.add('hidden');
-      document.getElementById('admin-btn-text').textContent = 'Admin / Scores';
-      renderAll();
-      showToast('Mode Juge-Arbitre désactivé.', 'info');
-    }
-
-    function openScoreModal(matchId) {
-      const m = state.matches.find(x => x.id === matchId);
+    window.openScoreModal = function(matchId) {
+      const m = state.matches.find((x) => x.id === matchId);
       if (!m) return;
       state.editingMatchId = matchId;
-      state.modalStatus = m.status || 'pending';
-      state.modalWinnerId = m.winner_id || null;
+      const p1 = playerById(m.player1_id);
+      const p2 = playerById(m.player2_id);
 
-      document.getElementById('modal-match-meta').textContent = `${m.round_label} • ${m.court} • ${m.scheduled_time || ''}`;
-      document.getElementById('modal-p1-name').textContent = getPlayerName(m.player1_id);
-      document.getElementById('modal-p2-name').textContent = getPlayerName(m.player2_id);
-      document.getElementById('btn-win-p1').textContent = getPlayerName(m.player1_id);
-      document.getElementById('btn-win-p2').textContent = getPlayerName(m.player2_id);
+      document.getElementById("modalMeta").textContent = `${m.code} • ${m.round_label}`;
+      document.getElementById("p1NameLabel").textContent = p1 ? p1.name : "Joueur 1";
+      document.getElementById("p2NameLabel").textContent = p2 ? p2.name : "Joueur 2";
 
-      document.getElementById('inp-p1-s1').value = m.p1_set1 ?? '';
-      document.getElementById('inp-p2-s1').value = m.p2_set1 ?? '';
-      document.getElementById('inp-p1-s2').value = m.p1_set2 ?? '';
-      document.getElementById('inp-p2-s2').value = m.p2_set2 ?? '';
-      document.getElementById('inp-p1-stb').value = m.p1_stb ?? '';
-      document.getElementById('inp-p2-stb').value = m.p2_stb ?? '';
+      document.getElementById("p1_s1").value = m.p1_set1 ?? "";
+      document.getElementById("p2_s1").value = m.p2_set1 ?? "";
+      document.getElementById("p1_s2").value = m.p1_set2 ?? "";
+      document.getElementById("p2_s2").value = m.p2_set2 ?? "";
+      document.getElementById("p1_stb").value = m.p1_stb ?? "";
+      document.getElementById("p2_stb").value = m.p2_stb ?? "";
+      document.getElementById("statusSelect").value = m.status || "finished";
 
-      updateModalStatusButtons();
-      updateWinnerButtons();
-      document.getElementById('score-modal').classList.remove('hidden');
-    }
+      const winnerSelect = document.getElementById("winnerSelect");
+      winnerSelect.innerHTML = `
+        <option value="">— Aucun —</option>
+        ${m.player1_id ? `<option value="${m.player1_id}">${p1?.name || "Joueur 1"}</option>` : ""}
+        ${m.player2_id ? `<option value="${m.player2_id}">${p2?.name || "Joueur 2"}</option>` : ""}
+      `;
+      winnerSelect.value = m.winner_id || "";
 
-    function closeScoreModal() {
-      document.getElementById('score-modal').classList.add('hidden');
+      document.getElementById("scoreModal").classList.remove("hidden");
+    };
+
+    function closeModal() {
+      document.getElementById("scoreModal").classList.add("hidden");
       state.editingMatchId = null;
     }
 
-    function setModalStatus(status) {
-      state.modalStatus = status;
-      updateModalStatusButtons();
-    }
+    document.getElementById("closeModalBtn").onclick = closeModal;
+    document.getElementById("cancelModalBtn").onclick = closeModal;
 
-    function updateModalStatusButtons() {
-      document.querySelectorAll('.status-opt').forEach(btn => {
-        const active = btn.dataset.status === state.modalStatus;
-        btn.className = active
-          ? 'status-opt py-2 rounded-xl text-xs font-bold border-2 border-court-green bg-court-light text-court-green'
-          : 'status-opt py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700';
-      });
-    }
+    document.getElementById("unlockBtn").onclick = () => {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) return;
+      state.pin = pin;
+      state.unlocked = true;
+      document.getElementById("pinStatus").textContent = "État : Déverrouillé (les boutons 'Saisir score' sont actifs ; le PIN sera validé par Supabase RPC)";
+      renderAll();
+    };
 
-    function selectWinner(slot) {
-      const m = state.matches.find(x => x.id === state.editingMatchId);
-      if (!m) return;
-      state.modalWinnerId = slot === 'p1' ? m.player1_id : m.player2_id;
-      updateWinnerButtons();
-    }
+    document.getElementById("scoreForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!state.editingMatchId || !state.unlocked) return;
 
-    function updateWinnerButtons() {
-      const m = state.matches.find(x => x.id === state.editingMatchId);
-      if (!m) return;
-      const b1 = document.getElementById('btn-win-p1');
-      const b2 = document.getElementById('btn-win-p2');
-      const w1 = state.modalWinnerId && state.modalWinnerId === m.player1_id;
-      const w2 = state.modalWinnerId && state.modalWinnerId === m.player2_id;
-
-      b1.className = w1
-        ? 'py-2.5 px-2 rounded-xl text-xs font-bold border-2 border-court-green bg-court-light text-court-green truncate'
-        : 'py-2.5 px-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 truncate';
-      b2.className = w2
-        ? 'py-2.5 px-2 rounded-xl text-xs font-bold border-2 border-court-green bg-court-light text-court-green truncate'
-        : 'py-2.5 px-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 truncate';
-    }
-
-    function autoDetectStbAndWinner() {
-      const m = state.matches.find(x => x.id === state.editingMatchId);
-      if (!m) return;
-      const p1s1 = parseIntOrNull(document.getElementById('inp-p1-s1').value);
-      const p2s1 = parseIntOrNull(document.getElementById('inp-p2-s1').value);
-      const p1s2 = parseIntOrNull(document.getElementById('inp-p1-s2').value);
-      const p2s2 = parseIntOrNull(document.getElementById('inp-p2-s2').value);
-      const p1stb = parseIntOrNull(document.getElementById('inp-p1-stb').value);
-      const p2stb = parseIntOrNull(document.getElementById('inp-p2-stb').value);
-
-      let p1Sets = 0, p2Sets = 0;
-      if (p1s1 != null && p2s1 != null && p1s1 !== p2s1) { p1s1 > p2s1 ? p1Sets++ : p2Sets++; }
-      if (p1s2 != null && p2s2 != null && p1s2 !== p2s2) { p1s2 > p2s2 ? p1Sets++ : p2Sets++; }
-      if (p1stb != null && p2stb != null && p1stb !== p2stb) { p1stb > p2stb ? p1Sets++ : p2Sets++; }
-
-      if (p1Sets >= 2) { state.modalWinnerId = m.player1_id; updateWinnerButtons(); }
-      else if (p2Sets >= 2) { state.modalWinnerId = m.player2_id; updateWinnerButtons(); }
-    }
-
-    function parseIntOrNull(v) {
-      if (v === '' || v === null || v === undefined) return null;
-      const n = parseInt(v, 10);
-      return Number.isNaN(n) ? null : n;
-    }
-
-    async function saveMatchScore() {
-      const m = state.matches.find(x => x.id === state.editingMatchId);
-      if (!m) return;
-
-      const payload = {
-        p_match_id: m.id,
-        p_p1_set1: parseIntOrNull(document.getElementById('inp-p1-s1').value),
-        p_p2_set1: parseIntOrNull(document.getElementById('inp-p2-s1').value),
-        p_p1_set2: parseIntOrNull(document.getElementById('inp-p1-s2').value),
-        p_p2_set2: parseIntOrNull(document.getElementById('inp-p2-s2').value),
-        p_p1_stb: parseIntOrNull(document.getElementById('inp-p1-stb').value),
-        p_p2_stb: parseIntOrNull(document.getElementById('inp-p2-stb').value),
-        p_winner_id: state.modalStatus === 'finished' ? state.modalWinnerId : null,
-        p_status: state.modalStatus,
-        p_pin: state.adminPin
+      const toIntOrNull = (id) => {
+        const v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
       };
 
-      if (payload.p_status === 'finished' && !payload.p_winner_id) {
-        showToast('Sélectionnez le vainqueur pour terminer le match.', 'warning');
-        return;
-      }
+      const payload = {
+        p_match_id: state.editingMatchId,
+        p_p1_set1: toIntOrNull("p1_s1"),
+        p_p2_set1: toIntOrNull("p2_s1"),
+        p_p1_set2: toIntOrNull("p1_s2"),
+        p_p2_set2: toIntOrNull("p2_s2"),
+        p_p1_stb: toIntOrNull("p1_stb"),
+        p_p2_stb: toIntOrNull("p2_stb"),
+        p_winner_id: document.getElementById("winnerSelect").value || null,
+        p_status: document.getElementById("statusSelect").value,
+        p_pin: state.pin
+      };
 
-      if (isDemoMode) {
-        // Mise à jour locale + propagation automatique
-        m.p1_set1 = payload.p_p1_set1;
-        m.p2_set1 = payload.p_p2_set1;
-        m.p1_set2 = payload.p_p1_set2;
-        m.p2_set2 = payload.p_p2_set2;
-        m.p1_stb = payload.p_p1_stb;
-        m.p2_stb = payload.p_p2_stb;
-        m.winner_id = payload.p_winner_id;
-        m.status = payload.p_status;
-
-        if (m.status === 'finished' && m.winner_id) {
-          const loserId = m.winner_id === m.player1_id ? m.player2_id : m.player1_id;
-          if (m.next_winner_match_code) {
-            const nextW = state.matches.find(x => x.code === m.next_winner_match_code);
-            if (nextW) {
-              if (m.next_winner_slot === 1) nextW.player1_id = m.winner_id;
-              else nextW.player2_id = m.winner_id;
-            }
-          }
-          if (m.next_loser_match_code) {
-            const nextL = state.matches.find(x => x.code === m.next_loser_match_code);
-            if (nextL) {
-              if (m.next_loser_slot === 1) nextL.player1_id = loserId;
-              else nextL.player2_id = loserId;
-            }
-          }
-        }
-        closeScoreModal();
-        renderAll();
-        showToast('Score enregistré (Mode Démo).', 'success');
-        return;
-      }
+      const btn = document.getElementById("saveScoreBtn");
+      btn.disabled = true;
+      btn.textContent = "Enregistrement...";
 
       try {
-        const { error } = await supabaseClient.rpc('update_match_score', payload);
+        const { error } = await sbClient.rpc("update_match_score", payload);
         if (error) throw error;
-        closeScoreModal();
-        await fetchSupabaseData();
-        showToast('Score enregistré et synchronisé !', 'success');
+        closeModal();
+        showAlert("Score enregistré et propagé via Supabase RPC.", "ok");
+        await loadData();
       } catch (err) {
-        showToast('Erreur : ' + err.message, 'error');
+        showAlert(`Échec RPC : ${err.message || err}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Enregistrer (RPC)";
       }
-    }
+    };
 
-    // Affecte automatiquement les 1ers, 2es et 3es de poule dans les demi-finales
-    function generateFinals() {
-      const a = computePoolStandings('A');
-      const b = computePoolStandings('B');
-      const c = computePoolStandings('C');
-      const d = computePoolStandings('D');
+    // Navigation onglets
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const tab = btn.dataset.tab;
+        state.activeTab = tab;
+        ["matches", "pools", "finals", "admin"].forEach((t) => {
+          document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        });
+        document.querySelectorAll(".nav-btn").forEach((b) => {
+          const active = b.dataset.tab === tab;
+          b.className = active
+            ? "nav-btn py-3 text-emerald-800 border-t-2 border-emerald-800"
+            : "nav-btn py-3 text-slate-500";
+        });
+      };
+    });
 
-      if ([a, b, c, d].some(arr => arr.length < 3)) {
-        showToast('Chaque poule doit contenir 3 joueurs.', 'error');
-        return;
-      }
-
-      const assignments = [
-        { code: 'SF_1_1', p1: a[0].player.id, p2: d[0].player.id },
-        { code: 'SF_1_2', p1: b[0].player.id, p2: c[0].player.id },
-        { code: 'SF_5_1', p1: a[1].player.id, p2: d[1].player.id },
-        { code: 'SF_5_2', p1: b[1].player.id, p2: c[1].player.id },
-        { code: 'SF_9_1', p1: a[2].player.id, p2: d[2].player.id },
-        { code: 'SF_9_2', p1: b[2].player.id, p2: c[2].player.id }
-      ];
-
-      if (isDemoMode) {
-        assignments.forEach(item => {
-          const match = state.matches.find(m => m.code === item.code);
-          if (match) {
-            match.player1_id = item.p1;
-            match.player2_id = item.p2;
-          }
+    // Filtres matchs
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.onclick = () => {
+        state.matchFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? "filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-800 text-white"
+            : "filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border";
         });
         renderAll();
-        switchTab('brackets');
-        showToast('Phases finales générées depuis les poules !', 'success');
-      } else {
-        showToast('Pour enregistrer les demi-finales dans Supabase, créez une fonction RPC dédiée ou mettez à jour SF_1_1…SF_9_2 depuis SQL Editor.', 'info');
-      }
-    }
+      };
+    });
 
-    // Lancement au chargement
-    window.addEventListener('DOMContentLoaded', initApp);
+    document.getElementById("refreshBtn").onclick = loadData;
+
+    loadData().then(subscribeRealtime);
   </script>
 </body>
 </html>
