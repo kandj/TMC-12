@@ -57,7 +57,7 @@
       <div id="finalsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- Onglet 4 : Joueurs & Génération des poules -->
+    <!-- Onglet 4 : Joueurs & Génération des poules (réservé admin) -->
     <section id="tab-players" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -66,7 +66,7 @@
             <p class="text-xs text-slate-500">Saisis nom et classement FFT (ex. 15/4, 30, 30/2, NC), puis génère les 4 poules de 3.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="drawMode" class="border rounded-xl px-3 py-2 text-sm bg-white">
+            <select id="drawMode" class="border rounded-xl px-3 py-2 text-sm bg-white" disabled>
               <option value="serpentine">Serpentin par classement</option>
               <option value="random">Tirage aléatoire</option>
             </select>
@@ -91,7 +91,7 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="font-bold text-base">Déverrouillage Juge-Arbitre</h2>
-            <p class="text-xs text-slate-500">Utilisé pour la saisie des scores et la génération des poules (vérifié côté serveur).</p>
+            <p class="text-xs text-slate-500">Utilisé pour la saisie des scores et la gestion des joueurs (vérifié côté serveur).</p>
           </div>
           <div class="flex items-center gap-2">
             <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Code PIN"
@@ -168,11 +168,11 @@
 
   <!-- Navigation basse mobile -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg">
-    <div class="max-w-5xl mx-auto grid grid-cols-5 text-xs font-semibold">
+    <div id="bottomNavGrid" class="max-w-5xl mx-auto grid grid-cols-4 text-xs font-semibold">
       <button data-tab="matches" class="nav-btn py-3 text-emerald-800 border-t-2 border-emerald-800">Matchs</button>
       <button data-tab="pools" class="nav-btn py-3 text-slate-500">Poules</button>
       <button data-tab="finals" class="nav-btn py-3 text-slate-500">Finales</button>
-      <button data-tab="players" class="nav-btn py-3 text-slate-500">Joueurs</button>
+      <button id="navPlayersBtn" data-tab="players" class="nav-btn py-3 text-slate-500 hidden">Joueurs</button>
       <button data-tab="admin" class="nav-btn py-3 text-slate-500">Admin</button>
     </div>
   </nav>
@@ -230,7 +230,6 @@
         : "text-xs px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 font-medium";
     }
 
-    // Conversion classement FFT en score numérique (plus petit = meilleur niveau)
     function rankingToWeight(ranking) {
       const r = (ranking || "").trim().toUpperCase();
       if (!r || r === "NC") return 999;
@@ -246,6 +245,14 @@
       return 500;
     }
 
+    function syncPlayersLockState() {
+      const disabled = !state.unlocked;
+      document.getElementById("drawMode").disabled = disabled;
+      document.querySelectorAll("#playersFormRows input").forEach((inp) => {
+        inp.disabled = disabled;
+      });
+    }
+
     function buildPlayersForm(sourcePlayers = []) {
       const container = document.getElementById("playersFormRows");
       const rows = Array.from({ length: 12 }, (_, i) => {
@@ -254,13 +261,14 @@
           <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
             <span class="w-6 text-xs font-bold text-slate-400 text-center">${i + 1}</span>
             <input data-idx="${i}" data-field="name" type="text" value="${(p.name || "").replace(/"/g, "&quot;")}"
-              placeholder="Nom prénom" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bg-white text-sm" />
+              placeholder="Nom prénom" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bg-white text-sm disabled:bg-slate-100 disabled:text-slate-400" />
             <input data-idx="${i}" data-field="ranking" type="text" value="${(p.ranking || "").replace(/"/g, "&quot;")}"
-              placeholder="Clt (ex. 30/2)" class="w-24 px-2 py-1.5 rounded-lg border bg-white text-sm font-mono text-center" />
+              placeholder="Clt (ex. 30/2)" class="w-24 px-2 py-1.5 rounded-lg border bg-white text-sm font-mono text-center disabled:bg-slate-100 disabled:text-slate-400" />
           </div>
         `;
       });
       container.innerHTML = rows.join("");
+      syncPlayersLockState();
     }
 
     function readFormPlayers() {
@@ -289,7 +297,6 @@
         ordered.sort((a, b) => rankingToWeight(a.ranking) - rankingToWeight(b.ranking));
       }
 
-      // Serpentin sur 4 poules : A,B,C,D / D,C,B,A / A,B,C,D
       const pools = { A: [], B: [], C: [], D: [] };
       const letters = ["A", "B", "C", "D"];
       ordered.forEach((p, idx) => {
@@ -326,7 +333,7 @@
 
     async function savePoolsToSupabase() {
       if (!state.unlocked || !state.pin) {
-        showAlert("Déverrouille d'abord l'onglet Admin avec ton code PIN.", "warn");
+        showAlert("Accès réservé à l'admin (déverrouille l'onglet Admin avec le PIN).", "warn");
         return;
       }
       let payloadPlayers = [];
@@ -369,7 +376,7 @@
         setBadge("Supabase Live", "live");
 
         if (!state.players.length) {
-          showAlert("Aucun joueur en base. Va dans l'onglet Joueurs pour saisir les 12 joueurs et générer les poules.", "warn");
+          showAlert("Aucun joueur en base. Déverrouille l'onglet Admin pour accéder à Joueurs et générer les poules.", "warn");
         } else {
           document.getElementById("alertBox").classList.add("hidden");
         }
@@ -547,6 +554,7 @@
     }
 
     window.openScoreModal = function(matchId) {
+      if (!state.unlocked) return;
       const m = state.matches.find((x) => x.id === matchId);
       if (!m) return;
       state.editingMatchId = matchId;
@@ -588,7 +596,13 @@
       if (!pin) return;
       state.pin = pin;
       state.unlocked = true;
-      document.getElementById("pinStatus").textContent = "État : Déverrouillé (saisie des scores et génération des poules actives)";
+      document.getElementById("pinStatus").textContent = "État : Déverrouillé (saisie des scores et gestion des joueurs actives)";
+
+      document.getElementById("navPlayersBtn").classList.remove("hidden");
+      document.getElementById("bottomNavGrid").classList.remove("grid-cols-4");
+      document.getElementById("bottomNavGrid").classList.add("grid-cols-5");
+
+      syncPlayersLockState();
       renderAll();
     };
 
@@ -633,6 +647,10 @@
     };
 
     document.getElementById("previewPoolsBtn").onclick = () => {
+      if (!state.unlocked) {
+        showAlert("Accès réservé à l'admin (déverrouille l'onglet Admin avec le PIN).", "warn");
+        return;
+      }
       try {
         generatePoolsPreview();
         document.getElementById("alertBox").classList.add("hidden");
@@ -646,15 +664,19 @@
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.onclick = () => {
         const tab = btn.dataset.tab;
+        if (tab === "players" && !state.unlocked) {
+          showAlert("Accès réservé à l'admin (déverrouille l'onglet Admin avec le PIN).", "warn");
+          return;
+        }
         state.activeTab = tab;
         ["matches", "pools", "finals", "players", "admin"].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
         });
         document.querySelectorAll(".nav-btn").forEach((b) => {
           const active = b.dataset.tab === tab;
-          b.className = active
-            ? "nav-btn py-3 text-emerald-800 border-t-2 border-emerald-800"
-            : "nav-btn py-3 text-slate-500";
+          b.className = `nav-btn py-3 ${b.id === "navPlayersBtn" && !state.unlocked ? "hidden " : ""}${
+            active ? "text-emerald-800 border-t-2 border-emerald-800" : "text-slate-500"
+          }`;
         });
       };
     });
