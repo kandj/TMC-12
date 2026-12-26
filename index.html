@@ -39,7 +39,7 @@
     <!-- Onglet 1 : Matchs -->
     <section id="tab-matches" class="space-y-4">
       <div class="flex flex-wrap items-center gap-2">
-        <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-800 text-white">Tous (24)</button>
+        <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-800 text-white">Tous</button>
         <button data-filter="pool" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">Poules</button>
         <button data-filter="final" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">Phases finales</button>
         <button data-filter="pending" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-slate-700 border">À jouer</button>
@@ -57,13 +57,41 @@
       <div id="finalsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- Onglet 4 : Admin / Scores -->
+    <!-- Onglet 4 : Joueurs & Génération des poules -->
+    <section id="tab-players" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-base">Inscription des 12 joueurs & tirage des poules</h2>
+            <p class="text-xs text-slate-500">Saisis nom et classement FFT (ex. 15/4, 30, 30/2, NC), puis génère les 4 poules de 3.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="drawMode" class="border rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="serpentine">Serpentin par classement</option>
+              <option value="random">Tirage aléatoire</option>
+            </select>
+            <button id="previewPoolsBtn" type="button" class="px-3.5 py-2 rounded-xl border border-emerald-800 text-emerald-900 text-sm font-semibold hover:bg-emerald-50">
+              Prévisualiser poules
+            </button>
+            <button id="savePoolsBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-800 text-white text-sm font-semibold hover:bg-emerald-700">
+              Générer & enregistrer (RPC)
+            </button>
+          </div>
+        </div>
+
+        <div id="playersFormRows" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+      </div>
+
+      <div id="poolsPreviewGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- Onglet 5 : Admin / Scores -->
     <section id="tab-admin" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border space-y-3">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="font-bold text-base">Déverrouillage Juge-Arbitre</h2>
-            <p class="text-xs text-slate-500">Le code PIN est vérifié côté serveur via la RPC <code>update_match_score</code>.</p>
+            <p class="text-xs text-slate-500">Utilisé pour la saisie des scores et la génération des poules (vérifié côté serveur).</p>
           </div>
           <div class="flex items-center gap-2">
             <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Code PIN"
@@ -140,10 +168,11 @@
 
   <!-- Navigation basse mobile -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg">
-    <div class="max-w-5xl mx-auto grid grid-cols-4 text-xs font-semibold">
+    <div class="max-w-5xl mx-auto grid grid-cols-5 text-xs font-semibold">
       <button data-tab="matches" class="nav-btn py-3 text-emerald-800 border-t-2 border-emerald-800">Matchs</button>
       <button data-tab="pools" class="nav-btn py-3 text-slate-500">Poules</button>
       <button data-tab="finals" class="nav-btn py-3 text-slate-500">Finales</button>
+      <button data-tab="players" class="nav-btn py-3 text-slate-500">Joueurs</button>
       <button data-tab="admin" class="nav-btn py-3 text-slate-500">Admin</button>
     </div>
   </nav>
@@ -157,7 +186,7 @@
     let state = {
       players: [],
       matches: [],
-      isDemo: false,
+      previewPools: { A: [], B: [], C: [], D: [] },
       activeTab: "matches",
       matchFilter: "all",
       pin: "",
@@ -165,19 +194,19 @@
       editingMatchId: null
     };
 
-    const DEMO_PLAYERS = [
-      { id: "a1", name: "Joueur A1", ranking: "30/2", pool_name: "A", pool_order: 1 },
-      { id: "a2", name: "Joueur A2", ranking: "30/3", pool_name: "A", pool_order: 2 },
-      { id: "a3", name: "Joueur A3", ranking: "30/4", pool_name: "A", pool_order: 3 },
-      { id: "b1", name: "Joueur B1", ranking: "30/2", pool_name: "B", pool_order: 1 },
-      { id: "b2", name: "Joueur B2", ranking: "30/3", pool_name: "B", pool_order: 2 },
-      { id: "b3", name: "Joueur B3", ranking: "30/4", pool_name: "B", pool_order: 3 },
-      { id: "c1", name: "Joueur C1", ranking: "30/2", pool_name: "C", pool_order: 1 },
-      { id: "c2", name: "Joueur C2", ranking: "30/3", pool_name: "C", pool_order: 2 },
-      { id: "c3", name: "Joueur C3", ranking: "30/4", pool_name: "C", pool_order: 3 },
-      { id: "d1", name: "Joueur D1", ranking: "30/2", pool_name: "D", pool_order: 1 },
-      { id: "d2", name: "Joueur D2", ranking: "30/3", pool_name: "D", pool_order: 2 },
-      { id: "d3", name: "Joueur D3", ranking: "30/4", pool_name: "D", pool_order: 3 }
+    const DEFAULT_12_PLAYERS = [
+      { name: "Joueur 1", ranking: "15/5" },
+      { name: "Joueur 2", ranking: "30" },
+      { name: "Joueur 3", ranking: "30/1" },
+      { name: "Joueur 4", ranking: "30/1" },
+      { name: "Joueur 5", ranking: "30/2" },
+      { name: "Joueur 6", ranking: "30/2" },
+      { name: "Joueur 7", ranking: "30/3" },
+      { name: "Joueur 8", ranking: "30/3" },
+      { name: "Joueur 9", ranking: "30/4" },
+      { name: "Joueur 10", ranking: "30/4" },
+      { name: "Joueur 11", ranking: "30/5" },
+      { name: "Joueur 12", ranking: "NC" }
     ];
 
     function showAlert(message, type = "warn") {
@@ -201,6 +230,130 @@
         : "text-xs px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 font-medium";
     }
 
+    // Conversion classement FFT en score numérique (plus petit = meilleur niveau)
+    function rankingToWeight(ranking) {
+      const r = (ranking || "").trim().toUpperCase();
+      if (!r || r === "NC") return 999;
+      if (r === "PRO" || r === "N") return 0;
+      const neg = r.match(/^-(\d+(?:[.,]\d+)?)/);
+      if (neg) return 10 - parseFloat(neg[1].replace(",", "."));
+      const base = r.match(/^(\d+)(?:\/([1-5]))?$/);
+      if (base) {
+        const main = parseInt(base[1], 10);
+        const sub = base[2] ? parseInt(base[2], 10) : 0;
+        return 20 + main * 10 + sub;
+      }
+      return 500;
+    }
+
+    function buildPlayersForm(sourcePlayers = []) {
+      const container = document.getElementById("playersFormRows");
+      const rows = Array.from({ length: 12 }, (_, i) => {
+        const p = sourcePlayers[i] || DEFAULT_12_PLAYERS[i];
+        return `
+          <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+            <span class="w-6 text-xs font-bold text-slate-400 text-center">${i + 1}</span>
+            <input data-idx="${i}" data-field="name" type="text" value="${(p.name || "").replace(/"/g, "&quot;")}"
+              placeholder="Nom prénom" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bg-white text-sm" />
+            <input data-idx="${i}" data-field="ranking" type="text" value="${(p.ranking || "").replace(/"/g, "&quot;")}"
+              placeholder="Clt (ex. 30/2)" class="w-24 px-2 py-1.5 rounded-lg border bg-white text-sm font-mono text-center" />
+          </div>
+        `;
+      });
+      container.innerHTML = rows.join("");
+    }
+
+    function readFormPlayers() {
+      const list = Array.from({ length: 12 }, (_, i) => {
+        const name = document.querySelector(`input[data-idx="${i}"][data-field="name"]`)?.value.trim() || "";
+        const ranking = document.querySelector(`input[data-idx="${i}"][data-field="ranking"]`)?.value.trim() || "NC";
+        return { name, ranking };
+      });
+      if (list.some((p) => !p.name)) {
+        throw new Error("Tous les 12 noms de joueurs doivent être renseignés.");
+      }
+      return list;
+    }
+
+    function generatePoolsPreview() {
+      const players = readFormPlayers();
+      const mode = document.getElementById("drawMode").value;
+
+      let ordered = [...players];
+      if (mode === "random") {
+        for (let i = ordered.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+        }
+      } else {
+        ordered.sort((a, b) => rankingToWeight(a.ranking) - rankingToWeight(b.ranking));
+      }
+
+      // Serpentin sur 4 poules : A,B,C,D / D,C,B,A / A,B,C,D
+      const pools = { A: [], B: [], C: [], D: [] };
+      const letters = ["A", "B", "C", "D"];
+      ordered.forEach((p, idx) => {
+        const round = Math.floor(idx / 4);
+        const pos = idx % 4;
+        const poolName = round % 2 === 0 ? letters[pos] : letters[3 - pos];
+        pools[poolName].push({
+          name: p.name,
+          ranking: p.ranking,
+          pool_name: poolName,
+          pool_order: pools[poolName].length + 1
+        });
+      });
+
+      state.previewPools = pools;
+      renderPoolsPreview();
+    }
+
+    function renderPoolsPreview() {
+      const grid = document.getElementById("poolsPreviewGrid");
+      grid.innerHTML = ["A", "B", "C", "D"].map((letter) => {
+        const list = state.previewPools[letter] || [];
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border space-y-2">
+            <h3 class="font-bold text-sm text-emerald-900">Poule ${letter}</h3>
+            <ol class="text-sm space-y-1">
+              ${list.length ? list.map((p) => `<li class="flex justify-between gap-2"><span class="truncate">${p.pool_order}. ${p.name}</span><span class="font-mono text-xs text-slate-500">${p.ranking || "NC"}</span></li>`).join("")
+                : `<li class="text-xs text-slate-400">Clique sur « Prévisualiser poules »</li>`}
+            </ol>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function savePoolsToSupabase() {
+      if (!state.unlocked || !state.pin) {
+        showAlert("Déverrouille d'abord l'onglet Admin avec ton code PIN.", "warn");
+        return;
+      }
+      let payloadPlayers = [];
+      const hasPreview = ["A", "B", "C", "D"].every((k) => (state.previewPools[k] || []).length === 3);
+      if (!hasPreview) generatePoolsPreview();
+      payloadPlayers = ["A", "B", "C", "D"].flatMap((k) => state.previewPools[k]);
+
+      const btn = document.getElementById("savePoolsBtn");
+      btn.disabled = true;
+      btn.textContent = "Génération...";
+
+      try {
+        const { error } = await sbClient.rpc("setup_tournament_pools", {
+          p_players: payloadPlayers,
+          p_pin: state.pin
+        });
+        if (error) throw error;
+        showAlert("4 poules enregistrées et 24 matchs régénérés dans Supabase.", "ok");
+        await loadData();
+      } catch (err) {
+        showAlert(`Échec génération poules : ${err.message || err}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Générer & enregistrer (RPC)";
+      }
+    }
+
     async function loadData() {
       try {
         if (!sbClient) throw new Error("SDK Supabase non chargé");
@@ -211,25 +364,28 @@
         if (pRes.error) throw pRes.error;
         if (mRes.error) throw mRes.error;
 
-        if (!pRes.data?.length || !mRes.data?.length) {
-          state.isDemo = true;
-          state.players = DEMO_PLAYERS;
-          state.matches = [];
-          setBadge("Base vide (Démo)", "demo");
-          showAlert("Connexion Supabase OK, mais les tables players/matches sont vides. Exécute le script d'initialisation SQL.", "warn");
+        state.players = pRes.data || [];
+        state.matches = mRes.data || [];
+        setBadge("Supabase Live", "live");
+
+        if (!state.players.length) {
+          showAlert("Aucun joueur en base. Va dans l'onglet Joueurs pour saisir les 12 joueurs et générer les poules.", "warn");
         } else {
-          state.isDemo = false;
-          state.players = pRes.data;
-          state.matches = mRes.data;
-          setBadge("Supabase Live", "live");
           document.getElementById("alertBox").classList.add("hidden");
         }
+
+        if (state.players.length === 12) {
+          buildPlayersForm(state.players);
+          const pools = { A: [], B: [], C: [], D: [] };
+          state.players.forEach((p) => {
+            if (pools[p.pool_name]) pools[p.pool_name].push(p);
+          });
+          state.previewPools = pools;
+          renderPoolsPreview();
+        }
       } catch (err) {
-        state.isDemo = true;
-        state.players = DEMO_PLAYERS;
-        state.matches = [];
-        setBadge("Mode Démo", "demo");
-        showAlert(`Connexion Supabase impossible (${err.message || err}). Vérifie la console (F12) et la compatibilité de la clé publique.`, "error");
+        setBadge("Erreur API", "demo");
+        showAlert(`Connexion Supabase impossible (${err.message || err}).`, "error");
       }
       renderAll();
     }
@@ -262,8 +418,8 @@
     function matchCardHtml(m, showEditButton = false) {
       const p1 = playerById(m.player1_id);
       const p2 = playerById(m.player2_id);
-      const p1Name = p1 ? `${p1.name} (${p1.ranking || ""})` : "À déterminer";
-      const p2Name = p2 ? `${p2.name} (${p2.ranking || ""})` : "À déterminer";
+      const p1Name = p1 ? `${p1.name} (${p1.ranking || "NC"})` : "À déterminer";
+      const p2Name = p2 ? `${p2.name} (${p2.ranking || "NC"})` : "À déterminer";
       const w1 = m.winner_id && m.winner_id === m.player1_id ? "font-bold text-emerald-800" : "";
       const w2 = m.winner_id && m.winner_id === m.player2_id ? "font-bold text-emerald-800" : "";
 
@@ -307,11 +463,7 @@
         if (m.winner_id === m.player1_id) s1.wins++;
         if (m.winner_id === m.player2_id) s2.wins++;
 
-        const sets = [
-          [m.p1_set1, m.p2_set1],
-          [m.p1_set2, m.p2_set2]
-        ];
-        sets.forEach(([g1, g2]) => {
+        [[m.p1_set1, m.p2_set1], [m.p1_set2, m.p2_set2]].forEach(([g1, g2]) => {
           if (g1 == null || g2 == null) return;
           s1.gamesWon += g1; s1.gamesLost += g2;
           s2.gamesWon += g2; s2.gamesLost += g1;
@@ -335,7 +487,6 @@
     }
 
     function renderAll() {
-      // Matchs
       let filtered = state.matches;
       if (state.matchFilter === "pool") filtered = filtered.filter((m) => m.phase === "pool");
       if (state.matchFilter === "final") filtered = filtered.filter((m) => m.phase === "final");
@@ -345,7 +496,6 @@
         ? filtered.map((m) => matchCardHtml(m, false)).join("")
         : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border col-span-full">Aucun match à afficher.</div>`;
 
-      // Poules
       document.getElementById("poolsGrid").innerHTML = ["A", "B", "C", "D"].map((pool) => {
         const rows = computePoolStandings(pool);
         return `
@@ -363,7 +513,7 @@
               <tbody>
                 ${rows.map((r, idx) => `
                   <tr class="border-b last:border-0">
-                    <td class="py-1.5 font-medium">${idx + 1}. ${r.player.name}</td>
+                    <td class="py-1.5 font-medium">${idx + 1}. ${r.player.name} <span class="text-xs text-slate-400">(${r.player.ranking || "NC"})</span></td>
                     <td class="text-center font-bold">${r.wins}</td>
                     <td class="text-center font-mono text-xs">${r.setsWon - r.setsLost >= 0 ? "+" : ""}${r.setsWon - r.setsLost}</td>
                     <td class="text-center font-mono text-xs">${r.gamesWon - r.gamesLost >= 0 ? "+" : ""}${r.gamesWon - r.gamesLost}</td>
@@ -375,7 +525,6 @@
         `;
       }).join("");
 
-      // Finales
       const finals = state.matches.filter((m) => m.phase === "final");
       const groups = [
         { title: "Tableau 1–4", codes: ["SF_1_1", "SF_1_2", "FIN_3", "FIN_1"] },
@@ -392,10 +541,9 @@
         </div>
       `).join("");
 
-      // Admin
       document.getElementById("adminMatchesList").innerHTML = state.matches.length
         ? state.matches.map((m) => matchCardHtml(m, state.unlocked)).join("")
-        : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border col-span-full">Aucun match chargé depuis Supabase.</div>`;
+        : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border col-span-full">Aucun match chargé.</div>`;
     }
 
     window.openScoreModal = function(matchId) {
@@ -424,7 +572,6 @@
         ${m.player2_id ? `<option value="${m.player2_id}">${p2?.name || "Joueur 2"}</option>` : ""}
       `;
       winnerSelect.value = m.winner_id || "";
-
       document.getElementById("scoreModal").classList.remove("hidden");
     };
 
@@ -441,7 +588,7 @@
       if (!pin) return;
       state.pin = pin;
       state.unlocked = true;
-      document.getElementById("pinStatus").textContent = "État : Déverrouillé (les boutons 'Saisir score' sont actifs ; le PIN sera validé par Supabase RPC)";
+      document.getElementById("pinStatus").textContent = "État : Déverrouillé (saisie des scores et génération des poules actives)";
       renderAll();
     };
 
@@ -485,12 +632,22 @@
       }
     };
 
-    // Navigation onglets
+    document.getElementById("previewPoolsBtn").onclick = () => {
+      try {
+        generatePoolsPreview();
+        document.getElementById("alertBox").classList.add("hidden");
+      } catch (err) {
+        showAlert(err.message, "warn");
+      }
+    };
+
+    document.getElementById("savePoolsBtn").onclick = savePoolsToSupabase;
+
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.onclick = () => {
         const tab = btn.dataset.tab;
         state.activeTab = tab;
-        ["matches", "pools", "finals", "admin"].forEach((t) => {
+        ["matches", "pools", "finals", "players", "admin"].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
         });
         document.querySelectorAll(".nav-btn").forEach((b) => {
@@ -502,7 +659,6 @@
       };
     });
 
-    // Filtres matchs
     document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.onclick = () => {
         state.matchFilter = btn.dataset.filter;
@@ -518,6 +674,8 @@
 
     document.getElementById("refreshBtn").onclick = loadData;
 
+    buildPlayersForm();
+    renderPoolsPreview();
     loadData().then(subscribeRealtime);
   </script>
 </body>
